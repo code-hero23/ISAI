@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { useChatStore } from "@/store/chat";
 import { useGlobalStore } from "@/store/global";
 import { formatChatTimestamp } from "@/utils/time";
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown, MessageCircle, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -27,6 +27,7 @@ export const Chat = () => {
   const [messageCountSnapshot, setMessageCountSnapshot] = useState(0);
 
   const currentMessages = useChatStore((state) => state.messages);
+  const clearMessages = useChatStore((state) => state.clearMessages);
   const sendChatMessage = useGlobalStore((state) => state.sendChatMessage);
   const currentUser = useGlobalStore((state) => state.currentUser);
 
@@ -161,6 +162,31 @@ export const Chat = () => {
 
   return (
     <div className="relative h-full overflow-hidden">
+      {/* Clear Chat Button */}
+      <AnimatePresence>
+        {currentMessages.length > 0 && (
+          <motion.button
+            type="button"
+            onClick={() => {
+              clearMessages();
+              prevMessageCountRef.current = 0;
+              setMessageCountSnapshot(0);
+              setIsUserScrolling(false);
+            }}
+            aria-label="Clear chat messages"
+            title="Clear chat"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ duration: 0.15 }}
+            className="absolute top-2 right-2 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm border border-neutral-200 text-xs font-medium text-neutral-500 hover:text-orange-600 hover:border-orange-300 hover:bg-orange-50/80 shadow-xs transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>Clear</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
+
       {/* Messages Area with padding container */}
       <div className="h-full" style={{ paddingBottom: `${inputAreaHeight}px` }}>
         <ScrollArea ref={scrollAreaRef} className="h-full px-2 pt-3">
