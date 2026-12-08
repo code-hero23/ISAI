@@ -167,6 +167,19 @@ export class RoomManager {
    * Initiate audio source loading for all clients before playback
    */
   initiateAudioSourceLoad(playAction: PlayActionType, initiatorClientId: string, server: BunServer): void {
+    // If multiple clients auto-advance to the exact same track/position concurrently,
+    // treat the second request as that client joining the active load instead of resetting it.
+    if (
+      this.pendingPlay?.playAction.audioSource === playAction.audioSource &&
+      this.pendingPlay.playAction.trackTimeSeconds === playAction.trackTimeSeconds
+    ) {
+      this.pendingPlay.clientsLoaded.add(initiatorClientId);
+      if (this.allClientsLoadedPendingSource()) {
+        this.executeScheduledPlay(server);
+      }
+      return;
+    }
+
     // Clear any existing loading state
     this.clearAudioLoadingState();
 

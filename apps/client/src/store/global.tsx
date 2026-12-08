@@ -563,12 +563,15 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
     const currentState = get();
     if (!currentState.isPlaying || !currentState.audioPlayer) return;
     try {
+      currentState.audioPlayer.sourceNode.onended = null;
+      currentState.audioPlayer.sourceNode.disconnect();
       currentState.audioPlayer.sourceNode.stop();
     } catch {
       // Ignore if already stopped
     }
+    audioContextManager.updateMediaSession("paused");
     console.log(reason);
-    set({ isInitingSystem: true, hasUserStartedSystem: false });
+    set({ isPlaying: false, isInitingSystem: true, hasUserStartedSystem: false });
   };
 
   const _initializeAudio = async () => {
@@ -719,6 +722,8 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       // Stop any current playback immediately when switching tracks
       if (state.isPlaying && state.audioPlayer) {
         try {
+          state.audioPlayer.sourceNode.onended = null;
+          state.audioPlayer.sourceNode.disconnect();
           state.audioPlayer.sourceNode.stop();
         } catch (e) {
           // Ignore errors if already stopped or not initialized
@@ -1220,19 +1225,25 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
         // This prevents handlers from old nodes interfering after a quick skip.
         if (currentlyIsPlaying && currentPlayer?.sourceNode === newSourceNode) {
           const { audioContext } = currentPlayer;
-          // Check if the buffer naturally reached its end
-          // Calculate the expected end time in the AudioContext timeline
+          // Check if the buffer naturally reached its end (>= expectedEndTime - 0.5 tolerates mobile wakeup delay)
           const expectedEndTime =
             currentState.playbackStartTime + (currentState.duration - currentState.playbackOffset);
-          // Use a tolerance for timing discrepancies (e.g., 0.5 seconds)
-          const endedNaturally = Math.abs(audioContext.currentTime - expectedEndTime) < 0.5;
+          const endedNaturally = audioContext.currentTime >= expectedEndTime - 0.5;
 
           if (endedNaturally) {
-            console.log("Track ended naturally, skipping to next via autoplay.");
-            // Set currentTime to duration, as playback fully completed
-            // We don't set isPlaying false here, let skipToNextTrack handle state transition
-            set({ currentTime: currentState.duration });
-            currentState.skipToNextTrack(true); // Trigger autoplay skip
+            const canControl =
+              Boolean(currentState.currentUser?.isAdmin) ||
+              currentState.playbackControlsPermissions === PlaybackControlsPermissionsEnum.enum.EVERYONE;
+
+            if (canControl && currentState.audioSources.length > 1) {
+              console.log("Track ended naturally, skipping to next via autoplay.");
+              set({ currentTime: currentState.duration });
+              currentState.skipToNextTrack(true); // Trigger autoplay skip
+            } else {
+              // Non-mutators wait cleanly for the admin's next PLAY broadcast; single-track queues stop cleanly.
+              set({ isPlaying: false, currentTime: currentState.duration });
+              audioContextManager.updateMediaSession("paused");
+            }
           } else {
             console.log(
               "onended fired but not deemed a natural end (likely manual stop/skip). State should be handled elsewhere."
@@ -1248,6 +1259,16 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
 
       newSourceNode.start(startTime, data.offset);
       console.log("Started playback at offset:", data.offset, "with delay:", data.when, "audio index:", audioIndex);
+      audioContextManager.updateMediaSession("playing", extractFileNameFromUrl(audioSourceState.source.url));
+
+      // Preload the next track in the background so mobile Chrome transitions seamlessly
+      if (state.audioSources.length > 1) {
+        const nextIndex = (audioIndex + 1) % state.audioSources.length;
+        const nextTrack = state.audioSources[nextIndex];
+        if (nextTrack?.status === "idle") {
+          loadAudioSource(nextTrack.source.url);
+        }
+      }
 
       // Update state with the new source node and tracking info
       set((state) => ({
@@ -1306,6 +1327,7 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       );
 
       console.log("Stopping at:", data.when, "Current track position:", currentTrackPosition);
+      audioContextManager.updateMediaSession("paused");
 
       set((state) => ({
         ...state,

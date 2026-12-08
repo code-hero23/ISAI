@@ -155,6 +155,19 @@ describe("Audio Loading Coordination", () => {
       }
       expect(msg.scheduledAction.audioSource).toBe("https://example.com/song2.mp3");
     });
+
+    it("should coalesce concurrent auto-advance loads for the same track and start once all loaded", () => {
+      addClientsToRoom(room, 2);
+
+      room.initiateAudioSourceLoad(createPlayAction({ trackTimeSeconds: 0 }), "client-1", server);
+      expect(getLoadAudioBroadcasts()).toHaveLength(1);
+      expect(getScheduledActionBroadcasts()).toHaveLength(0);
+
+      // Second client finishes track slightly after first and also requests same next track at 0s
+      room.initiateAudioSourceLoad(createPlayAction({ trackTimeSeconds: 0 }), "client-2", server);
+      expect(getLoadAudioBroadcasts()).toHaveLength(1);
+      expect(getScheduledActionBroadcasts()).toHaveLength(1);
+    });
   });
 
   describe("processClientLoadedAudioSource", () => {

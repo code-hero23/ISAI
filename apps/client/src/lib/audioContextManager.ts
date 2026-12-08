@@ -375,6 +375,24 @@ class AudioContextManager {
     const ctx = this.getContext();
     return ctx.createBufferSource();
   }
+
+  /**
+   * Update browser MediaSession state so mobile Chrome keeps the audio session active across tracks.
+   */
+  updateMediaSession(state: "playing" | "paused" | "none", title?: string): void {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = state;
+      if (title && typeof MediaMetadata !== "undefined") {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title,
+          artist: "isaikatcheri",
+        });
+      }
+    } catch {
+      // Ignore unsupported MediaSession implementations
+    }
+  }
 }
 
 export const audioContextManager = AudioContextManager.getInstance();
