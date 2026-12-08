@@ -3,6 +3,7 @@ import { handleAudioSourceLoaded } from "@/websocket/handlers/handleAudioSourceL
 import { handleDeleteAudioSources } from "@/websocket/handlers/handleDeleteAudioSources";
 import { handleLoadDefaultTracks } from "@/websocket/handlers/handleLoadDefaultTracks";
 import { handleSearchMusic } from "@/websocket/handlers/handleSearchMusic";
+import { handleClearChatMessages } from "@/websocket/handlers/handleClearChatMessages";
 import { handleSendChatMessage } from "@/websocket/handlers/handleSendChatMessage";
 import { handleSendIp } from "@/websocket/handlers/handleSendIp";
 import { handleSetAdmin } from "@/websocket/handlers/handleSetAdmin";
@@ -116,6 +117,10 @@ export const WS_REGISTRY: WebsocketRegistry = {
   [ClientActionEnum.enum.SEND_CHAT_MESSAGE]: {
     handle: handleSendChatMessage,
     description: "Send a chat message to all clients in the room",
+  },
+  [ClientActionEnum.enum.CLEAR_CHAT_MESSAGES]: {
+    handle: handleClearChatMessages,
+    description: "Clear chat history for all clients in the room",
   },
   [ClientActionEnum.enum.REORDER_AUDIO_SOURCES]: {
     handle: handleReorderAudioSources,

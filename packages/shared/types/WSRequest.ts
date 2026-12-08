@@ -31,6 +31,7 @@ export const ClientActionEnum = z.enum([
   "STREAM_MUSIC", // Stream music
   "SET_GLOBAL_VOLUME", // Set global volume for all clients
   "SEND_CHAT_MESSAGE", // Send a chat message,
+  "CLEAR_CHAT_MESSAGES", // Clear room chat history
   "AUDIO_SOURCE_LOADED", // Audio source loaded in response to a LOAD_AUDIO_SOURCE request
   "REORDER_AUDIO_SOURCES", // Reorder audio sources in the room queue
   "SET_METRONOME", // Toggle metronome on/off for all clients
@@ -142,6 +143,10 @@ export const SendChatMessageSchema = z.object({
   text: z.string().max(CHAT_CONSTANTS.MAX_MESSAGE_LENGTH),
 });
 
+export const ClearChatMessagesSchema = z.object({
+  type: z.literal(ClientActionEnum.enum.CLEAR_CHAT_MESSAGES),
+});
+
 export const AudioSourceLoadedSchema = z.object({
   type: z.literal(ClientActionEnum.enum.AUDIO_SOURCE_LOADED),
   source: AudioSourceSchema,
@@ -185,6 +190,7 @@ export const WSRequestSchema = z.discriminatedUnion("type", [
   StreamMusicSchema,
   SetGlobalVolumeSchema,
   SendChatMessageSchema,
+  ClearChatMessagesSchema,
   AudioSourceLoadedSchema,
   ReorderAudioSourcesSchema,
   SetMetronomeSchema,

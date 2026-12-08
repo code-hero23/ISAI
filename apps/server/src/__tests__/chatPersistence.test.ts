@@ -106,6 +106,37 @@ describe("Chat Persistence", () => {
     expect(restoredMessages.length).toBe(0);
   });
 
+  it("should clear chat messages while keeping message IDs monotonic", () => {
+    const room = new RoomManager("clear-chat-room");
+    room.restoreClientData([
+      {
+        clientId: "client-1",
+        username: "TestUser",
+        position: { x: 50, y: 50 },
+        isAdmin: false,
+        isCreator: false,
+        joinedAt: Date.now(),
+        rtt: 50,
+        compensationMs: 0,
+        nudgeMs: 0,
+        lastNtpResponse: Date.now(),
+        lastSeenAt: Date.now(),
+        lastLivenessPingAt: 0,
+      },
+    ]);
+
+    room.addChatMessage({ clientId: "client-1", text: "One" });
+    room.addChatMessage({ clientId: "client-1", text: "Two" });
+    expect(room.getNewestChatId()).toBe(2);
+
+    room.clearChatMessages();
+    expect(room.getFullChatHistory()).toHaveLength(0);
+    expect(room.getNewestChatId()).toBe(2);
+
+    const next = room.addChatMessage({ clientId: "client-1", text: "Three" });
+    expect(next.id).toBe(3);
+  });
+
   it("should enforce message limit during restore", () => {
     const roomId = "overflow-room";
     const chatManager = new ChatManager({ roomId });

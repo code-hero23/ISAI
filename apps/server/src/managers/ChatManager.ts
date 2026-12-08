@@ -55,8 +55,15 @@ export class ChatManager {
    * Get the newest message ID
    */
   getNewestId(): number {
-    if (this.chatMessages.length === 0) return 0;
+    if (this.chatMessages.length === 0) return Math.max(0, this.nextMessageId - 1);
     return this.chatMessages[this.chatMessages.length - 1].id;
+  }
+
+  /**
+   * Clear all chat messages while keeping nextMessageId monotonic
+   */
+  clearMessages(): void {
+    this.chatMessages = [];
   }
 
   /**

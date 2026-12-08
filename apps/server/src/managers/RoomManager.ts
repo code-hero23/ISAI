@@ -605,6 +605,13 @@ export class RoomManager {
   }
 
   /**
+   * Clear room chat history
+   */
+  clearChatMessages(): void {
+    this.chatManager.clearMessages();
+  }
+
+  /**
    * Get the maximum RTT among all connected clients
    */
   getMaxClientRTT(): number {

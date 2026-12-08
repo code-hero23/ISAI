@@ -2,6 +2,7 @@
 import { audioContextManager, isAudioContextPaused } from "@/lib/audioContextManager";
 import { getClientId } from "@/lib/clientId";
 import { getKickBuffer } from "@/components/dashboard/Metronome";
+import { useChatStore } from "@/store/chat";
 import { IS_DEMO_MODE } from "@/lib/demo";
 import { getApiUrl, resolveLocalhostAlias } from "@/lib/urls";
 import { extractFileNameFromUrl } from "@/lib/utils";
@@ -180,6 +181,7 @@ interface GlobalState extends GlobalStateValues {
   startSpatialAudio: () => void;
   sendStopSpatialAudio: () => void;
   sendChatMessage: (text: string) => void;
+  clearChatMessages: () => void;
   setSpatialConfig: (config: SpatialConfigType) => void;
   updateListeningSource: (position: PositionType) => void;
   setListeningSourcePosition: (position: PositionType) => void;
@@ -1039,6 +1041,21 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
           text,
         },
       });
+    },
+
+    clearChatMessages: () => {
+      // Clear local store immediately so UI updates at once
+      useChatStore.getState().clearMessages();
+
+      const { socket } = get();
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        sendWSRequest({
+          ws: socket,
+          request: {
+            type: ClientActionEnum.enum.CLEAR_CHAT_MESSAGES,
+          },
+        });
+      }
     },
 
     processStopSpatialAudio: () => {
