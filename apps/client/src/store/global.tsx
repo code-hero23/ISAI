@@ -910,6 +910,7 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
     },
 
     schedulePause: ({ targetServerTime }: { targetServerTime: number }) => {
+      pendingSyncAfterLoadUrl = null;
       const state = get();
       const waitTimeSeconds = getWaitTimeSeconds(state, targetServerTime);
       console.log(`Pausing track in ${waitTimeSeconds}`);
@@ -930,6 +931,7 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       let audioId = state.selectedAudioUrl;
       if (!audioId && state.audioSources.length > 0) {
         audioId = state.audioSources[0].source.url;
+        set({ selectedAudioUrl: audioId });
       }
 
       if (!audioId) {
@@ -937,11 +939,18 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
         return;
       }
 
+      const audioState = state.audioSources.find((as) => as.source.url === audioId);
+      if (audioState?.status === "idle") {
+        loadAudioSource(audioId);
+      }
+
+      const position = Math.max(0, trackTimeSeconds ?? state.getCurrentTrackPosition());
+
       sendWSRequest({
         ws: socket,
         request: {
           type: ClientActionEnum.enum.PLAY,
-          trackTimeSeconds: trackTimeSeconds ?? state.getCurrentTrackPosition(),
+          trackTimeSeconds: position,
           audioSource: audioId,
         },
       });
@@ -950,13 +959,15 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
     broadcastPause: () => {
       const state = get();
       const { socket } = getSocket(state);
+      const audioId = state.selectedAudioUrl || state.audioSources[0]?.source.url || "";
+      if (!audioId) return;
 
       sendWSRequest({
         ws: socket,
         request: {
           type: ClientActionEnum.enum.PAUSE,
-          trackTimeSeconds: state.getCurrentTrackPosition(),
-          audioSource: state.selectedAudioUrl,
+          trackTimeSeconds: Math.max(0, state.getCurrentTrackPosition()),
+          audioSource: audioId,
         },
       });
     },
@@ -1135,10 +1146,17 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       const state = get();
       const { sourceNode, audioContext } = getAudioPlayer(state);
 
-      // Before any audio playback, ensure the context is running
+      // Before any audio playback, attempt to resume suspended context if needed
+      if (audioContext.state !== "running") {
+        try {
+          await audioContextManager.resume();
+        } catch {
+          // Ignore resume error; handled by check below
+        }
+      }
       if (audioContext.state !== "running") {
         console.log("AudioContext still suspended, aborting play");
-        toast.error("Audio context is suspended. Please try again.");
+        toast.error("Tap anywhere or press Play again to enable audio.");
         return;
       }
 
@@ -1271,12 +1289,21 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       const state = get();
       const { sourceNode, audioContext } = getAudioPlayer(state);
 
-      const stopTime = audioContext.currentTime + data.when;
-      sourceNode.stop(stopTime);
+      const stopTime = audioContext.currentTime + Math.max(0, data.when);
+      try {
+        sourceNode.onended = null;
+        sourceNode.stop(stopTime);
+      } catch {
+        // Ignore if sourceNode was already stopped or never started
+      }
 
       // Calculate current position in the track at the time of pausing
-      const elapsedSinceStart = stopTime - state.playbackStartTime;
-      const currentTrackPosition = state.playbackOffset + elapsedSinceStart;
+      const elapsedSinceStart = Math.max(0, stopTime - state.playbackStartTime);
+      const rawPosition = state.playbackOffset + elapsedSinceStart;
+      const currentTrackPosition = Math.max(
+        0,
+        state.duration > 0 ? Math.min(rawPosition, state.duration) : rawPosition
+      );
 
       console.log("Stopping at:", data.when, "Current track position:", currentTrackPosition);
 

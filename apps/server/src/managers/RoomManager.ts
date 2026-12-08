@@ -867,6 +867,9 @@ export class RoomManager {
   }
 
   updatePlaybackSchedulePause(pauseSchema: PauseActionType, serverTimeToExecute: number): boolean {
+    // Cancel any in-flight play load coordination so a delayed client load or timeout cannot resume playback after pause
+    this.clearAudioLoadingState();
+
     // Validate that the audio source exists in the room (if provided)
     // Pause can reference a track that might have been deleted, which is ok
     // But we should validate if the track is specified

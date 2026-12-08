@@ -294,6 +294,23 @@ describe("Audio Loading Coordination", () => {
       // Should still only have 1 scheduled action (timeout was cleared)
       expect(getScheduledActionBroadcasts()).toHaveLength(1);
     });
+
+    it("should cancel pending play timeout when room is paused mid-load", () => {
+      addClientsToRoom(room, 4);
+
+      room.initiateAudioSourceLoad(createPlayAction(), "client-1", server);
+      broadcastMessages = [];
+
+      room.updatePlaybackSchedulePause({ type: "PAUSE", audioSource: AUDIO_URL, trackTimeSeconds: 0 }, Date.now());
+
+      // Even after remaining clients load or timeout elapses, pending PLAY must not fire
+      room.processClientLoadedAudioSource("client-2", server);
+      room.processClientLoadedAudioSource("client-3", server);
+      room.processClientLoadedAudioSource("client-4", server);
+      vi.advanceTimersByTime(15000);
+
+      expect(getScheduledActionBroadcasts()).toHaveLength(0);
+    });
   });
 
   describe("client disconnect during loading", () => {
