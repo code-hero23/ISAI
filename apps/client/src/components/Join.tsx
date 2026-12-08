@@ -6,8 +6,9 @@ import { generateName } from "@/lib/randomNames";
 import { validateFullRoomId, validatePartialRoomId } from "@/lib/room";
 import { useRoomStore } from "@/store/room";
 import { useQuery } from "@tanstack/react-query";
-import { PlusCircle } from "lucide-react";
+import { LogIn, PlusCircle } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -83,13 +84,28 @@ export const Join = () => {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
       {/* <AnnouncementBanner /> */}
-      <div className="w-full px-2.5 lg:px-1 max-w-[28rem] mx-auto mt-24 lg:mt-28">
+      <div className="w-full px-2.5 lg:px-1 max-w-[28rem] mx-auto mt-10 lg:mt-14">
         <motion.div
           className="flex flex-col items-center justify-center p-6 bg-white rounded-xl border border-orange-200/80 shadow-xl shadow-orange-500/5 mx-auto"
           initial={{ opacity: 0, y: 10, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         >
+          <motion.div
+            className="w-full mb-4 overflow-hidden rounded-lg border border-orange-100 bg-orange-50/30"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.05 }}
+          >
+            <Image
+              src="/login-hero.jpg"
+              alt="isaikatcheri multi-device synchronized audio illustration"
+              width={640}
+              height={360}
+              priority
+              className="w-full h-36 sm:h-40 object-cover object-center"
+            />
+          </motion.div>
           {numActiveUsers && numActiveUsers > 0 ? (
             <motion.div
               className="flex items-center gap-1.5 mb-3"
@@ -229,10 +245,26 @@ export const Join = () => {
               </Button>
             </motion.div>
 
-            <div className="flex flex-col gap-3 mt-5">
+            <div className="flex flex-col sm:flex-row gap-2.5 mt-5">
+              <motion.button
+                type="submit"
+                className="px-4 py-2 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-300 rounded-full font-medium text-sm tracking-wide cursor-pointer w-full transition-all duration-300 flex items-center justify-center"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                whileHover={{
+                  scale: 1.015,
+                }}
+                whileTap={{ scale: 0.985 }}
+                transition={{ duration: 0.3 }}
+                disabled={isJoining || isCreating}
+              >
+                <LogIn size={16} className="mr-2" />
+                <span>{isJoining ? "Joining..." : "Join room"}</span>
+              </motion.button>
+
               <motion.button
                 type="button"
-                className="px-5 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-full font-medium text-sm tracking-wide cursor-pointer w-full shadow-md shadow-orange-500/20 hover:shadow-lg hover:shadow-orange-500/30 transition-all duration-300 flex items-center justify-center"
+                className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-full font-medium text-sm tracking-wide cursor-pointer w-full shadow-md shadow-orange-500/20 hover:shadow-lg hover:shadow-orange-500/30 transition-all duration-300 flex items-center justify-center"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 whileHover={{
@@ -256,7 +288,7 @@ export const Join = () => {
                 ) : (
                   <PlusCircle size={16} className="mr-2" />
                 )}
-                <span>{isCreating ? "Creating..." : "Create new room"}</span>
+                <span>{isCreating ? "Creating..." : "Create room"}</span>
               </motion.button>
 
               {/* <motion.button
