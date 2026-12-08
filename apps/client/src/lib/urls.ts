@@ -28,6 +28,23 @@ export function resolveLocalhostAlias(rawUrl: string): string {
   return rawUrl;
 }
 
+function normalizeApiUrl(rawUrl: string): string {
+  return resolveLocalhostAlias(rawUrl).replace(/\/+$/, "");
+}
+
+function normalizeWsUrl(rawUrl: string): string {
+  const resolved = resolveLocalhostAlias(rawUrl);
+  try {
+    const parsed = new URL(resolved);
+    if (!parsed.pathname || parsed.pathname === "/") {
+      parsed.pathname = "/ws";
+    }
+    return parsed.toString().replace(/\/+$/, "");
+  } catch {
+    return resolved.replace(/\/+$/, "");
+  }
+}
+
 function resolve(): { apiUrl: string; wsUrl: string } {
   if (cached) return cached;
 
@@ -36,8 +53,8 @@ function resolve(): { apiUrl: string; wsUrl: string } {
 
   if (envApi && envWs) {
     cached = {
-      apiUrl: resolveLocalhostAlias(envApi),
-      wsUrl: resolveLocalhostAlias(envWs),
+      apiUrl: normalizeApiUrl(envApi),
+      wsUrl: normalizeWsUrl(envWs),
     };
   } else if (typeof window !== "undefined") {
     const { protocol, host } = window.location;

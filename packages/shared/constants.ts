@@ -15,8 +15,8 @@ export const NTP_CONSTANTS = {
   // Coded probes (Huygens) — inter-departure gap between probe pairs
   // Large enough gap to avoid TCP coalescing where browsers batch small writes into one segment
   PROBE_GAP_MS: 25,
-  // Coded probes — client accepts server gap within ±this tolerance
-  PROBE_GAP_TOLERANCE_MS: 5,
+  // Coded probes — client accepts server gap within ±this tolerance (handles mobile/cloud jitter; min-RTT still picks cleanest)
+  PROBE_GAP_TOLERANCE_MS: 10,
 } as const;
 
 export const LOW_PASS_CONSTANTS = {

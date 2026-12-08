@@ -96,7 +96,7 @@ interface PendingPlayState {
  * Each room has its own instance of RoomManager.
  */
 export class RoomManager {
-  private static readonly AUDIO_LOAD_TIMEOUT_MS = 3000; // 3 seconds max wait for audio loading
+  private static readonly AUDIO_LOAD_TIMEOUT_MS = 15000; // Wait up to 15s for slower/mobile clients over internet before starting playback
   // Liveness policy. NTP recency can't be used for liveness: backgrounded tabs have
   // throttled timers (no NTP) but still run message handlers, so they can answer PINGs.
   static readonly LIVENESS_PING_AFTER_MS = 15_000; // silent this long -> send PING

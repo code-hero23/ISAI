@@ -265,8 +265,12 @@ describe("Audio Loading Coordination", () => {
       room.processClientLoadedAudioSource("client-3", server);
       expect(getScheduledActionBroadcasts()).toHaveLength(0);
 
-      // Advance past the 3s timeout
+      // Before 15s timeout, should still be waiting
       vi.advanceTimersByTime(3000);
+      expect(getScheduledActionBroadcasts()).toHaveLength(0);
+
+      // Advance past the 15s timeout
+      vi.advanceTimersByTime(12000);
 
       const scheduled = getScheduledActionBroadcasts();
       expect(scheduled).toHaveLength(1);
@@ -285,7 +289,7 @@ describe("Audio Loading Coordination", () => {
       expect(getScheduledActionBroadcasts()).toHaveLength(1);
 
       // Advance past the timeout window - should not fire again
-      vi.advanceTimersByTime(3000);
+      vi.advanceTimersByTime(15000);
 
       // Should still only have 1 scheduled action (timeout was cleared)
       expect(getScheduledActionBroadcasts()).toHaveLength(1);

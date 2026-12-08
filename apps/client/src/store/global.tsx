@@ -387,6 +387,7 @@ const downloadBufferFromURL = async (data: { url: string; onProgress?: (loaded: 
 };
 
 const initializationMutex = new Mutex();
+let pendingSyncAfterLoadUrl: string | null = null;
 
 // Selector for canMutate
 export const useCanMutate = () => {
@@ -505,7 +506,20 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
           source: { url },
         },
       });
+
+      if (pendingSyncAfterLoadUrl === url) {
+        pendingSyncAfterLoadUrl = null;
+        if (!get().isPlaying && !get().isInitingSystem) {
+          sendWSRequest({
+            ws: socket,
+            request: { type: ClientActionEnum.enum.SYNC },
+          });
+        }
+      }
     } catch (error) {
+      if (pendingSyncAfterLoadUrl === url) {
+        pendingSyncAfterLoadUrl = null;
+      }
       console.error(`Failed to load audio source ${url}:`, error);
       // Update the source with error status
       set((currentState) => ({
@@ -859,24 +873,29 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
         return;
       }
 
-      // Check if track exists but is still loading
-      if (audioSourceState?.status === "loading") {
+      // Check if track exists but is not loaded yet (idle or still loading)
+      if (audioSourceState?.status === "idle" || audioSourceState?.status === "loading") {
         if (state.isPlaying) {
           state.pauseAudio({ when: 0 });
         }
 
-        console.warn(`Cannot play audio: Track still loading: ${data.audioSource}`);
-        toast.warning(`"${extractFileNameFromUrl(data.audioSource)}" not loaded yet...`, { id: "schedulePlay" });
+        if (audioSourceState.status === "idle") {
+          loadAudioSource(data.audioSource);
+        }
 
-        const { socket } = getSocket(state);
-        setTimeout(() => {
-          sendWSRequest({
-            ws: socket,
-            request: { type: ClientActionEnum.enum.SYNC },
-          });
-        }, 1000);
+        const isFirstWait = pendingSyncAfterLoadUrl !== data.audioSource;
+        pendingSyncAfterLoadUrl = data.audioSource;
+
+        console.warn(`Cannot play audio: Track still loading: ${data.audioSource}`);
+        if (isFirstWait) {
+          toast.warning(`"${extractFileNameFromUrl(data.audioSource)}" not loaded yet...`, { id: "schedulePlay" });
+        }
 
         return;
+      }
+
+      if (pendingSyncAfterLoadUrl === data.audioSource) {
+        pendingSyncAfterLoadUrl = null;
       }
 
       // Capture absolute start time NOW (synchronous) so async delays in playAudio don't shift it
@@ -1074,11 +1093,12 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
         ...(nowSynced ? { isSynced: true } : {}),
       });
 
-      // In demo mode, NTP sync just completed — eagerly load idle audio sources
-      // (they arrived from handleOpen before sync finished)
-      if (nowSynced && IS_DEMO_MODE) {
+      // NTP sync just completed — eagerly load up to MAX_CACHED_BUFFERS idle audio sources
+      if (nowSynced) {
         eagerLoadIdleSources();
-        getKickBuffer(audioContextManager.getContext());
+        if (IS_DEMO_MODE) {
+          getKickBuffer(audioContextManager.getContext());
+        }
       }
     },
     onConnectionReset: () => {
@@ -1090,6 +1110,7 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       }
 
       // Allow nudge to be restored from server on next CLIENT_CHANGE
+      pendingSyncAfterLoadUrl = null;
       set({ didRestoreNudge: false });
 
       // Delegate NTP reset to the single source of truth
@@ -1486,9 +1507,8 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
         loadAudioSource(currentAudioSource);
       }
 
-      // In demo mode, eagerly load remaining sources if sync is done.
-      // In prod, sources load on-demand when the user selects them.
-      if (IS_DEMO_MODE && get().isSynced) {
+      // Eagerly load remaining sources (capped to MAX_CACHED_BUFFERS in prod) once sync is done
+      if (get().isSynced) {
         eagerLoadIdleSources({ skip: currentAudioSource });
       }
 
@@ -1533,6 +1553,7 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
       audioContextManager.setLowPassFreq(LOW_PASS_CONSTANTS.MAX_FREQ);
 
       // Reset state to initial values
+      pendingSyncAfterLoadUrl = null;
       set({
         ...initialState,
       });
