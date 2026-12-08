@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useGlobalStore } from "@/store/global";
 
-const CONNECTION_TIMEOUT_MS = 5000;
+const CONNECTION_TIMEOUT_MS = 10000;
 
 interface UseWebSocketReconnectionProps {
   maxAttempts?: number;
@@ -12,7 +12,7 @@ interface UseWebSocketReconnectionProps {
 }
 
 export const useWebSocketReconnection = ({
-  maxAttempts = 15,
+  maxAttempts = 30,
   initialInterval = 1000,
   maxInterval = 10000,
   onMaxAttemptsReached,

@@ -147,19 +147,31 @@ export const SyncProgress = ({ isLoading = false, loadingMessage = "Loading..." 
             Unable to establish connection after {reconnectionInfo.maxAttempts} attempts
           </motion.p>
 
-          <motion.a
-            href="/"
-            className="mt-4 px-5 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-full font-medium text-xs tracking-wide cursor-pointer w-full shadow-md shadow-orange-500/20 hover:shadow-lg hover:shadow-orange-500/30 transition-all duration-300 text-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            whileHover={{
-              scale: 1.015,
-            }}
-            whileTap={{ scale: 0.985 }}
-            transition={{ duration: 0.3 }}
-          >
-            Go to home
-          </motion.a>
+          <div className="mt-4 flex flex-col gap-2 w-full">
+            <motion.button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-5 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-full font-medium text-xs tracking-wide cursor-pointer w-full shadow-md shadow-orange-500/20 hover:shadow-lg hover:shadow-orange-500/30 transition-all duration-300 text-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              whileHover={{ scale: 1.015 }}
+              whileTap={{ scale: 0.985 }}
+              transition={{ duration: 0.3 }}
+            >
+              Try reconnecting
+            </motion.button>
+            <motion.a
+              href="/"
+              className="px-5 py-2 bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 rounded-full font-medium text-xs tracking-wide cursor-pointer w-full transition-all duration-300 text-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              whileHover={{ scale: 1.015 }}
+              whileTap={{ scale: 0.985 }}
+              transition={{ duration: 0.3 }}
+            >
+              Go to home
+            </motion.a>
+          </div>
 
           <motion.p
             className="text-neutral-500 mt-4.5 text-center text-xs"

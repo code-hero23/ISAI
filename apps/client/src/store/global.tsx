@@ -581,16 +581,21 @@ export const useGlobalStore = create<GlobalState>((set, get) => {
     const audioContext = audioContextManager.getContext();
     const gainNode = audioContextManager.getMasterGain();
 
-    // Set up state change callback for iOS suspensions
+    // Set up state change callback for OS audio interruptions
     audioContextManager.setStateChangeCallback((state) => {
       console.log(`AudioContext state changed to: ${state}`);
 
-      if (isAudioContextPaused(state)) {
-        // Only reset the init UI if audio was actively playing.
-        // iOS frequently toggles AudioContext between running/suspended due to the
-        // Bluetooth keepalive oscillator — this is harmless when idle and should NOT
-        // force users back to the calibration screen.
+      if (state === ("interrupted" as AudioContextState)) {
+        // iOS call/Siri interruption: user gesture will be required again
         stopAndResetIfPlaying(`AudioContext ${state} by iOS during playback`);
+      } else if (isAudioContextPaused(state)) {
+        // Mobile Chrome suspended AudioContext (e.g. screen lock/app switch):
+        // pause cleanly without kicking the user out of the room UI
+        const currentState = get();
+        if (currentState.isPlaying) {
+          audioContextManager.updateMediaSession("paused");
+          set({ isPlaying: false });
+        }
       }
     });
 

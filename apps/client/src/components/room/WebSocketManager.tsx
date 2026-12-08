@@ -8,7 +8,7 @@ import { getWsUrl } from "@/lib/urls";
 import { useGlobalStore } from "@/store/global";
 import { useRoomStore } from "@/store/room";
 import { sendWSRequest } from "@/utils/ws";
-import { ClientActionEnum, WSResponseSchema } from "@beatsync/shared";
+import { ClientActionEnum, NTP_CONSTANTS, WSResponseSchema } from "@beatsync/shared";
 import { dispatchWSResponse } from "@/websocket/dispatch";
 import { useEffect } from "react";
 
@@ -31,7 +31,16 @@ export const WebSocketManager = ({ roomId, username }: WebSocketManagerProps) =>
   // Use the NTP heartbeat hook
   const { startHeartbeat, stopHeartbeat, markNTPResponseReceived } = useNtpHeartbeat({
     onConnectionStale: () => {
-      const currentSocket = useGlobalStore.getState().socket;
+      const { socket: currentSocket, lastMessageReceivedTime } = useGlobalStore.getState();
+      // If we received any WS message recently, the socket is alive — don't tear it down on NTP jitter
+      if (
+        lastMessageReceivedTime !== null &&
+        Date.now() - lastMessageReceivedTime <= NTP_CONSTANTS.RESPONSE_TIMEOUT_MS
+      ) {
+        stopHeartbeat();
+        startHeartbeat();
+        return;
+      }
       if (currentSocket && currentSocket.readyState === WebSocket.OPEN) {
         currentSocket.close();
       }
@@ -61,14 +70,15 @@ export const WebSocketManager = ({ roomId, username }: WebSocketManagerProps) =>
     const SOCKET_URL = `${getWsUrl()}?roomId=${roomId}&username=${username}&clientId=${clientId}${adminParam}${creatorParam}`;
     console.log("Creating new WS connection to", SOCKET_URL);
 
-    // Clear previous connection if it exists
-    if (socket) {
+    // Clear previous connection if it exists (read latest from store, not render closure)
+    const previousSocket = useGlobalStore.getState().socket;
+    if (previousSocket) {
       console.log("Clearing previous connection");
-      socket.onclose = () => {};
-      socket.onerror = () => {};
-      socket.onmessage = () => {};
-      socket.onopen = () => {};
-      socket.close();
+      previousSocket.onclose = () => {};
+      previousSocket.onerror = () => {};
+      previousSocket.onmessage = () => {};
+      previousSocket.onopen = () => {};
+      previousSocket.close();
     }
 
     const ws = new WebSocket(SOCKET_URL);
@@ -161,10 +171,11 @@ export const WebSocketManager = ({ roomId, username }: WebSocketManagerProps) =>
     const handleVisibilityChange = () => {
       if (document.visibilityState !== "visible") return;
       reconnectNow();
-      // If the connection survived being backgrounded, resume the NTP cadence
-      // promptly so the clock offset is fresh again
+      // If the connection survived being backgrounded, reset pending NTP timer state
+      // and resume the heartbeat cleanly so stale sleep time isn't flagged as a timeout
       const currentSocket = useGlobalStore.getState().socket;
       if (currentSocket && currentSocket.readyState === WebSocket.OPEN) {
+        stopHeartbeat();
         startHeartbeat();
       }
     };

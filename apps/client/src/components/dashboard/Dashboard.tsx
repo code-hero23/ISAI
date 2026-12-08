@@ -18,8 +18,10 @@ export const Dashboard = ({ roomId }: DashboardProps) => {
   const isSynced = useGlobalStore((state) => state.isSynced);
   const isLoadingAudio = useGlobalStore((state) => state.isInitingSystem);
   const hasUserStartedSystem = useGlobalStore((state) => state.hasUserStartedSystem);
+  const isReconnecting = useGlobalStore((state) => state.reconnectionInfo.isReconnecting);
 
-  const isReady = isSynced && !isLoadingAudio;
+  // Once the user has entered the room, keep the room mounted across brief resyncs/reconnects
+  const isReady = !isLoadingAudio && (isSynced || hasUserStartedSystem);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -38,8 +40,8 @@ export const Dashboard = ({ roomId }: DashboardProps) => {
       {/* Top bar: Fixed height */}
       <TopBar roomId={roomId} />
 
-      {/* Show SyncProgress during reconnection (when user has already started but lost sync) */}
-      {!isSynced && hasUserStartedSystem && !isLoadingAudio && <SyncProgress />}
+      {/* Show SyncProgress only when socket is actively reconnecting */}
+      {isReconnecting && hasUserStartedSystem && !isLoadingAudio && <SyncProgress />}
 
       {isReady && (
         <motion.div
