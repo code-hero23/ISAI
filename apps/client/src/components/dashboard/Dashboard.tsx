@@ -35,7 +35,7 @@ export const Dashboard = ({ roomId }: DashboardProps) => {
   };
 
   return (
-    <div className="w-full h-dvh flex flex-col text-neutral-900 bg-white">
+    <div className="w-full h-dvh flex flex-col text-neutral-900 bg-white overscroll-x-contain">
       <BeatFlash />
       {/* Top bar: Fixed height */}
       <TopBar roomId={roomId} />

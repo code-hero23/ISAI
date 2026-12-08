@@ -1,9 +1,19 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { audioContextManager } from "@/lib/audioContextManager";
 import { MAX_NTP_MEASUREMENTS, useGlobalStore } from "@/store/global";
-import { Crown, Hash, Users } from "lucide-react";
+import { Crown, Hash, LogOut, Users } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { SyncProgress } from "../ui/SyncProgress";
 
 interface TopBarProps {
@@ -11,6 +21,8 @@ interface TopBarProps {
 }
 
 export const TopBar = ({ roomId }: TopBarProps) => {
+  const router = useRouter();
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const isLoadingAudio = useGlobalStore((state) => state.isInitingSystem);
   const isSynced = useGlobalStore((state) => state.isSynced);
   const hasUserStartedSystem = useGlobalStore((state) => state.hasUserStartedSystem);
@@ -33,9 +45,13 @@ export const TopBar = ({ roomId }: TopBarProps) => {
               <Crown className="h-3 w-3 text-orange-500" fill="currentColor" />
             </div>
           )}
-          <Link href="/" className="font-semibold text-neutral-900 hover:text-orange-600 transition-colors">
+          <button
+            type="button"
+            onClick={() => setConfirmLeaveOpen(true)}
+            className="font-semibold text-neutral-900 hover:text-orange-600 transition-colors cursor-pointer"
+          >
             isaikatcheri
-          </Link>
+          </button>
 
           {/* NTP Measurements Indicator */}
           <div className="items-center hidden md:flex">
@@ -93,6 +109,47 @@ export const TopBar = ({ roomId }: TopBarProps) => {
           </div>
         </div>
 
+        <button
+          type="button"
+          onClick={() => setConfirmLeaveOpen(true)}
+          aria-label="Leave room"
+          title="Leave room"
+          className="flex items-center gap-1 text-xs text-neutral-500 hover:text-orange-600 transition-colors cursor-pointer py-1 px-1.5 rounded"
+        >
+          <LogOut size={12} />
+          <span className="hidden sm:inline">Leave</span>
+        </button>
+
+        <Dialog open={confirmLeaveOpen} onOpenChange={setConfirmLeaveOpen}>
+          <DialogContent className="bg-white border-orange-200/80 sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="text-neutral-900">Leave room #{roomId}?</DialogTitle>
+              <DialogDescription className="text-neutral-600">
+                You will disconnect from synchronized playback in this room.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmLeaveOpen(false)}
+                className="border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+              >
+                Stay in room
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setConfirmLeaveOpen(false);
+                  router.push("/");
+                }}
+                className="bg-orange-500 hover:bg-orange-600 text-white cursor-pointer"
+              >
+                Leave room
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
