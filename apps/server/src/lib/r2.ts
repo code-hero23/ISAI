@@ -18,13 +18,17 @@ const S3_CONFIG = {
   BUCKET_NAME: process.env.S3_BUCKET_NAME!,
   PUBLIC_URL: process.env.S3_PUBLIC_URL!,
   ENDPOINT: process.env.S3_ENDPOINT!,
+  REGION: process.env.S3_REGION ?? "auto",
+  FORCE_PATH_STYLE:
+    process.env.S3_FORCE_PATH_STYLE === "true" || Boolean(process.env.S3_ENDPOINT?.includes("supabase.co")),
   ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID!,
   SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY!,
 };
 
 const r2Client = new S3Client({
-  region: "auto",
+  region: S3_CONFIG.REGION,
   endpoint: S3_CONFIG.ENDPOINT,
+  forcePathStyle: S3_CONFIG.FORCE_PATH_STYLE,
   credentials: {
     accessKeyId: S3_CONFIG.ACCESS_KEY_ID,
     secretAccessKey: S3_CONFIG.SECRET_ACCESS_KEY,
@@ -77,23 +81,38 @@ export async function generatePresignedUploadUrl(
 export function getPublicAudioUrl(roomId: string, fileName: string): string {
   // URL encode the filename to handle special characters like #, ?, &, etc.
   const encodedFileName = encodeURIComponent(fileName);
-  return `${S3_CONFIG.PUBLIC_URL}/room-${roomId}/${encodedFileName}`;
+  const configuredPublicUrl = process.env.S3_PUBLIC_URL ?? S3_CONFIG.PUBLIC_URL ?? "";
+  const baseUrl = configuredPublicUrl.replace(/\/+$/, "");
+  return `${baseUrl}/room-${roomId}/${encodedFileName}`;
 }
 
 /**
- * Extract the R2 key from a public URL
- * @param url The public URL (e.g., https://cdn.example.com/room-123/song.mp3)
- * @returns The R2 key (e.g., room-123/song.mp3) or null if extraction fails
+ * Extract the R2/S3 object key from a public URL
+ * @param url The public URL (e.g., https://cdn.example.com/room-123/song.mp3 or https://ref.supabase.co/storage/v1/object/public/bucket/room-123/song.mp3)
+ * @returns The object key (e.g., room-123/song.mp3) or null if extraction fails
  */
 export function extractKeyFromUrl(url: string): string | null {
   try {
     // Parse the URL to handle it properly
     const urlParts = new URL(url);
 
-    // Extract the pathname and remove leading slash
-    const pathWithoutLeadingSlash = urlParts.pathname.startsWith("/")
-      ? urlParts.pathname.substring(1)
-      : urlParts.pathname;
+    let relativePath = urlParts.pathname;
+
+    // Strip any base path from S3_PUBLIC_URL (needed for Supabase /storage/v1/object/public/<bucket> URLs)
+    const configuredPublicUrl = process.env.S3_PUBLIC_URL ?? S3_CONFIG.PUBLIC_URL;
+    if (configuredPublicUrl) {
+      try {
+        const publicBasePath = new URL(configuredPublicUrl).pathname.replace(/\/+$/, "");
+        if (publicBasePath && publicBasePath !== "/" && relativePath.startsWith(`${publicBasePath}/`)) {
+          relativePath = relativePath.slice(publicBasePath.length);
+        }
+      } catch {
+        // Ignore invalid configured S3_PUBLIC_URL and fall back to full pathname
+      }
+    }
+
+    // Remove leading slash
+    const pathWithoutLeadingSlash = relativePath.startsWith("/") ? relativePath.substring(1) : relativePath;
 
     // Decode URL-encoded parts
     // Split by '/' to decode each part separately (roomId and fileName)

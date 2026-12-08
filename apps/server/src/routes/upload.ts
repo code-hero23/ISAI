@@ -1,12 +1,13 @@
 import type { UploadCompleteResponseType, UploadUrlResponseType } from "@beatsync/shared";
 import { GetUploadUrlSchema, UploadCompleteSchema } from "@beatsync/shared";
 import type { BunServer } from "@/utils/websocket";
-import { getLocalUploadUrls, isR2Configured, saveLocalUpload } from "@/lib/localStorage";
+import { getLocalUploadUrls, getPublicServerOrigin, isR2Configured, saveLocalUpload } from "@/lib/localStorage";
 import {
   createKey,
   generateAudioFileName,
   generatePresignedUploadUrl,
   getPublicAudioUrl,
+  uploadBytes,
   validateR2Config,
 } from "@/lib/r2";
 import { globalManager } from "@/managers";
@@ -53,12 +54,15 @@ export const handleGetPresignedURL = async (req: Request) => {
     }
 
     const r2Key = createKey(roomId, uniqueFileName);
-
-    // Generate presigned URL for upload
-    const uploadUrl = await generatePresignedUploadUrl(roomId, uniqueFileName, contentType);
     const publicUrl = getPublicAudioUrl(roomId, uniqueFileName);
 
-    console.log(`Generated presigned URL for upload - R2 key: (${r2Key})`);
+    // Supabase S3 gateway restricts direct browser PUT CORS preflights, so relay via server
+    const shouldRelayViaServer = Boolean(process.env.S3_ENDPOINT?.includes("supabase.co"));
+    const uploadUrl = shouldRelayViaServer
+      ? `${getPublicServerOrigin(req)}/upload/local?roomId=${encodeURIComponent(roomId)}&fileName=${encodeURIComponent(uniqueFileName)}`
+      : await generatePresignedUploadUrl(roomId, uniqueFileName, contentType);
+
+    console.log(`Generated ${shouldRelayViaServer ? "relayed" : "presigned"} URL for upload - R2 key: (${r2Key})`);
 
     const response: UploadUrlResponseType = {
       uploadUrl,
@@ -97,8 +101,14 @@ export const handleLocalUpload = async (req: Request) => {
       return errorResponse("Empty upload body", 400);
     }
 
-    await saveLocalUpload(roomId, fileName, body);
-    console.log(`💾 Saved local upload: room-${roomId}/${fileName} (${body.byteLength} bytes)`);
+    const contentType = req.headers.get("content-type") ?? "audio/mpeg";
+    if (isR2Configured()) {
+      await uploadBytes(body, roomId, fileName, contentType);
+      console.log(`☁️ Relayed upload to object storage: room-${roomId}/${fileName} (${body.byteLength} bytes)`);
+    } else {
+      await saveLocalUpload(roomId, fileName, body);
+      console.log(`💾 Saved local upload: room-${roomId}/${fileName} (${body.byteLength} bytes)`);
+    }
 
     return jsonResponse({ success: true });
   } catch (error) {

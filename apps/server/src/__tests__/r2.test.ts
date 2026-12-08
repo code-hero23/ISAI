@@ -40,6 +40,23 @@ describe("R2 Pure Functions", () => {
       const key = extractKeyFromUrl("not-a-url");
       expect(key).toBeNull();
     });
+
+    it("should strip path-prefixed S3_PUBLIC_URL such as Supabase public bucket URLs", () => {
+      const prev = process.env.S3_PUBLIC_URL;
+      process.env.S3_PUBLIC_URL = "https://xyz.supabase.co/storage/v1/object/public/beatsync";
+      try {
+        const key = extractKeyFromUrl(
+          "https://xyz.supabase.co/storage/v1/object/public/beatsync/room-123/default%20song.mp3"
+        );
+        expect(key).toBe("room-123/default song.mp3");
+      } finally {
+        if (prev === undefined) {
+          delete process.env.S3_PUBLIC_URL;
+        } else {
+          process.env.S3_PUBLIC_URL = prev;
+        }
+      }
+    });
   });
 
   describe("generateAudioFileName", () => {

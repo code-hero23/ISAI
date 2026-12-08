@@ -1,6 +1,5 @@
 import { IS_DEMO_MODE } from "@/demo";
-import { isR2Configured } from "@/lib/localStorage";
-import { listObjectsWithPrefix } from "@/lib/r2";
+import { collectDefaultAudioSources } from "@/routes/default";
 import { sendBroadcast } from "@/utils/responses";
 import { requireCanMutate } from "@/websocket/middlewares";
 import type { HandlerFunction } from "@/websocket/types";
@@ -10,16 +9,13 @@ export const handleLoadDefaultTracks: HandlerFunction<ExtractWSRequestFrom["LOAD
   ws,
   server,
 }) => {
-  if (IS_DEMO_MODE || !isR2Configured()) return;
+  if (IS_DEMO_MODE) return;
   const { room } = requireCanMutate(ws);
 
-  // List default objects from R2 and map to public URLs
-  const objects = await listObjectsWithPrefix("default/");
-  if (!objects || objects.length === 0) {
+  const urls = await collectDefaultAudioSources();
+  if (urls.length === 0) {
     return;
   }
-
-  const urls = objects.filter((obj) => !!obj.Key).map((obj) => ({ url: `${process.env.S3_PUBLIC_URL}/${obj.Key}` }));
 
   // Existing room sources and simple URL set for dedupe
   const existingUrlSet = new Set(room.getAudioSources().map((s) => s.url));
